@@ -4,13 +4,11 @@ const axios = require("axios");
 const Certificate = require("../models/Certificate");
 const VerificationLog = require("../models/VerificationLog");
 const { generateCertificateHash } = require("../utils/hashGenerator");
-const { calculateTrustScore } = require("../utils/trustScoreCalculator");
+const { calculateTrustScore, generateReasons } = require("../utils/trustScoreCalculator");
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } });
 
-// Logs the attempt, then checks how many distinct requesters have hit this
-// certificate in the last hour -- a simple, honest fraud-pattern signal.
 async function logAndCheckFraud({ certificateId, requestedBy, method, result, trustScore }) {
   await VerificationLog.create({ certificateId, requestedBy, method, result, trustScore });
 
@@ -29,8 +27,6 @@ async function logAndCheckFraud({ certificateId, requestedBy, method, result, tr
   };
 }
 
-// POST /api/verify/qr
-// Body: { certificateId, institutionId, hash }  -- this is exactly what's encoded in the QR
 router.post("/qr", async (req, res) => {
   try {
     const { certificateId, institutionId, hash } = req.body;
@@ -47,24 +43,31 @@ router.post("/qr", async (req, res) => {
     }
 
     const isMatch = record.certificateHash === hash;
-    const trustScore = calculateTrustScore({
-      ocrMatch: 1, // no OCR involved on this path
-      imageQuality: 1,
-      dbMatch: isMatch ? 1 : 0,
-      verificationHistory: 1,
-    });
 
     const fraudCheck = await logAndCheckFraud({
       certificateId,
       requestedBy,
       method: "qr",
       result: isMatch ? "genuine" : "tampered",
-      trustScore,
+      trustScore: 0,
+    });
+
+    const factors = {
+      ocrMatch: 1,
+      imageQuality: 1,
+      dbMatch: isMatch ? 1 : 0,
+      verificationHistory: fraudCheck.suspicious ? 0.4 : 1,
+    };
+    const trustScore = calculateTrustScore(factors);
+    const reasons = generateReasons(factors, {
+      method: "qr",
+      distinctRequesterCount: fraudCheck.distinctRequesterCount,
     });
 
     res.json({
       status: isMatch ? "genuine" : "tampered",
       trustScore,
+      reasons,
       certificate: {
         studentName: record.studentName,
         institutionName: record.institutionName,
@@ -80,15 +83,11 @@ router.post("/qr", async (req, res) => {
   }
 });
 
-// GET /api/verify/ocr-status
-// Lets the frontend check, up front, whether the Python OCR microservice is
-// actually reachable -- instead of only finding out after a user has already
-// picked a file and clicked "Verify".
 router.get("/ocr-status", async (req, res) => {
   const ocrServiceUrl = process.env.OCR_SERVICE_URL || "http://127.0.0.1:8000";
   try {
     const { data } = await axios.get(`${ocrServiceUrl}/health`, { timeout: 4000 });
-    const tesseractOk = data.tesseract_available !== false; // treat missing key as ok (older service)
+    const tesseractOk = data.tesseract_available !== false;
     res.json({
       online: true,
       tesseractAvailable: tesseractOk,
@@ -105,7 +104,6 @@ router.get("/ocr-status", async (req, res) => {
   }
 });
 
-// Turns raw axios/network errors into a message a non-developer can act on.
 function describeOcrError(err, ocrServiceUrl) {
   if (err.code === "ECONNREFUSED") {
     return `OCR service is not running at ${ocrServiceUrl}. Start it with "uvicorn main:app --port 8000" inside ocr-service/.`;
@@ -122,9 +120,6 @@ function describeOcrError(err, ocrServiceUrl) {
   return `Could not reach the OCR service (${ocrServiceUrl}). ${err.message}`;
 }
 
-// POST /api/verify/upload  (multipart/form-data, field name "certificateImage")
-// Fallback path when there's no QR: forwards the image to the Python OCR
-// service, then matches the extracted data against the database.
 router.post("/upload", upload.single("certificateImage"), async (req, res) => {
   try {
     if (!req.file) {
@@ -149,7 +144,6 @@ router.post("/upload", upload.single("certificateImage"), async (req, res) => {
       return res.status(422).json({ error: "Could not extract enough data from the image" });
     }
 
-    // Institution name isn't directly usable as institutionId, so we match on it.
     const record = await Certificate.findOne({
       institutionName: new RegExp(`^${institutionName}$`, "i"),
       rollNumber,
@@ -174,24 +168,30 @@ router.post("/upload", upload.single("certificateImage"), async (req, res) => {
     });
     const isMatch = recomputedHash === record.certificateHash;
 
-    const trustScore = calculateTrustScore({
-      ocrMatch: extracted.ocrConfidence ?? 0.85,
-      imageQuality: extracted.imageQuality ?? 0.8,
-      dbMatch: isMatch ? 1 : 0,
-      verificationHistory: 1,
-    });
-
     const fraudCheck = await logAndCheckFraud({
       certificateId: record.certificateId,
       requestedBy,
       method: "ocr",
       result: isMatch ? "genuine" : "tampered",
-      trustScore,
+      trustScore: 0,
+    });
+
+    const factors = {
+      ocrMatch: extracted.ocrConfidence ?? 0.85,
+      imageQuality: extracted.imageQuality ?? 0.8,
+      dbMatch: isMatch ? 1 : 0,
+      verificationHistory: fraudCheck.suspicious ? 0.4 : 1,
+    };
+    const trustScore = calculateTrustScore(factors);
+    const reasons = generateReasons(factors, {
+      method: "ocr",
+      distinctRequesterCount: fraudCheck.distinctRequesterCount,
     });
 
     res.json({
       status: isMatch ? "genuine" : "tampered",
       trustScore,
+      reasons,
       certificate: {
         studentName: record.studentName,
         institutionName: record.institutionName,
@@ -208,7 +208,6 @@ router.post("/upload", upload.single("certificateImage"), async (req, res) => {
       return res.status(503).json({ error: describeOcrError(err, ocrServiceUrl) });
     }
     if (err.response?.data?.detail) {
-      // The OCR service itself responded with an error (e.g. bad image, Tesseract missing)
       return res.status(err.response.status || 502).json({ error: `OCR service error: ${err.response.data.detail}` });
     }
     res.status(500).json({ error: err.message });

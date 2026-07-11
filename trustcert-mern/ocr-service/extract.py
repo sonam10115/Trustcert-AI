@@ -41,12 +41,16 @@ def structure_data(raw_text: str) -> dict:
     student_name = find(r"(?<!Roll )Name\s*[:\-]?[^\S\n]*([A-Za-z\s]+?)(?:\n|$)")
     marks = find(r"Marks\s*[:\-]?[^\S\n]*([0-9]{1,3}\s*%?)")
     issue_date = find(r"Date\s*[:\-]?[^\S\n]*([0-9]{1,2}[\-\/][0-9]{1,2}[\-\/][0-9]{2,4})")
-
-    # Institution name: look for common suffixes like University / College / Institute
-    institution_match = re.search(
-        r"([A-Za-z.\s]{3,80}(?:University|College|Institute))", raw_text, re.IGNORECASE
-    )
-    institution_name = institution_match.group(1).strip() if institution_match else None
+# Institution name: prefer an explicit "Institution:" label (works for
+    # any name, including short ones like "abvp"). Fall back to the old
+    # University/College/Institute suffix heuristic for certificates that
+    # don't have that label but do have a formal institution name.
+    institution_name = find(r"Institution\s*[:\-]?[^\S\n]*([^\n]+?)(?:\n|$)")
+    if not institution_name:
+        institution_match = re.search(
+            r"([A-Za-z.\s]{3,80}(?:University|College|Institute))", raw_text, re.IGNORECASE
+        )
+        institution_name = institution_match.group(1).strip() if institution_match else None
 
     return {
         "institutionName": institution_name,
