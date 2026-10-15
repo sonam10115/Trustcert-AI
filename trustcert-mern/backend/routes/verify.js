@@ -9,8 +9,24 @@ const { calculateTrustScore, generateReasons } = require("../utils/trustScoreCal
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } });
 
-async function logAndCheckFraud({ certificateId, requestedBy, method, result, trustScore }) {
-  await VerificationLog.create({ certificateId, requestedBy, method, result, trustScore });
+async function logAndCheckFraud({
+  certificateId,
+  requestedBy,
+  method,
+  result,
+  trustScore,
+  tamperProbability = null,        // NAYA
+  tamperVerdict = "unavailable",   // NAYA
+}) {
+  await VerificationLog.create({
+    certificateId,
+    requestedBy,
+    method,
+    result,
+    trustScore,
+    tamperProbability,   // NAYA
+    tamperVerdict,        // NAYA
+  });
 
   const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
   const recentAttempts = await VerificationLog.find({
@@ -26,7 +42,6 @@ async function logAndCheckFraud({ certificateId, requestedBy, method, result, tr
     distinctRequesterCount: distinctRequesters.size,
   };
 }
-
 router.post("/qr", async (req, res) => {
   try {
     const { certificateId, institutionId, hash } = req.body;
@@ -43,15 +58,13 @@ router.post("/qr", async (req, res) => {
     }
 
     const isMatch = record.certificateHash === hash;
-
     const fraudCheck = await logAndCheckFraud({
-      certificateId,
+      certificateId: record.certificateId,
       requestedBy,
       method: "qr",
       result: isMatch ? "genuine" : "tampered",
-      trustScore: 0,
+      trustScore: 0,   // placeholder -- asli score neeche factors se banega
     });
-
     const factors = {
       ocrMatch: 1,
       imageQuality: 1,
@@ -139,6 +152,7 @@ router.post("/upload", upload.single("certificateImage"), async (req, res) => {
 
     const extracted = ocrResponse.data || {};
     const { institutionName, rollNumber, studentName, marks, issueDate } = extracted;
+    const { tamperProbability, tamperVerdict } = extracted;
 
     if (!institutionName || !rollNumber) {
       return res.status(422).json({ error: "Could not extract enough data from the image" });
@@ -168,12 +182,15 @@ router.post("/upload", upload.single("certificateImage"), async (req, res) => {
     });
     const isMatch = recomputedHash === record.certificateHash;
 
+    // (c) logAndCheckFraud call me
     const fraudCheck = await logAndCheckFraud({
       certificateId: record.certificateId,
       requestedBy,
       method: "ocr",
       result: isMatch ? "genuine" : "tampered",
       trustScore: 0,
+      tamperProbability,
+      tamperVerdict,
     });
 
     const factors = {
@@ -181,26 +198,24 @@ router.post("/upload", upload.single("certificateImage"), async (req, res) => {
       imageQuality: extracted.imageQuality ?? 0.8,
       dbMatch: isMatch ? 1 : 0,
       verificationHistory: fraudCheck.suspicious ? 0.4 : 1,
+      tamperScore: (tamperProbability !== null && tamperProbability !== undefined)
+        ? (100 - tamperProbability) / 100
+        : null,
     };
     const trustScore = calculateTrustScore(factors);
     const reasons = generateReasons(factors, {
       method: "ocr",
       distinctRequesterCount: fraudCheck.distinctRequesterCount,
     });
-
+    // (d) res.json me
     res.json({
       status: isMatch ? "genuine" : "tampered",
       trustScore,
+      tamperProbability,
+      tamperVerdict,
       reasons,
-      certificate: {
-        studentName: record.studentName,
-        institutionName: record.institutionName,
-        course: record.course,
-        issueDate: record.issueDate,
-      },
-      fraudFlag: fraudCheck.suspicious
-        ? `Suspicious: verified by ${fraudCheck.distinctRequesterCount} different requesters in the last hour`
-        : null,
+      certificate: { studentName: record.studentName, institutionName: record.institutionName, course: record.course, issueDate: record.issueDate },
+      fraudFlag: fraudCheck.suspicious ? `Suspicious: verified by ${fraudCheck.distinctRequesterCount} different requesters in the last hour` : null,
     });
   } catch (err) {
     if (err.code === "ECONNREFUSED" || err.code === "ENOTFOUND" || err.code === "EAI_AGAIN" || err.code === "ECONNABORTED") {

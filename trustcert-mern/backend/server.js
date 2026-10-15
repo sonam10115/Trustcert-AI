@@ -9,6 +9,10 @@ const certificateRoutes = require("./routes/certificate");
 const verifyRoutes = require("./routes/verify");
 const adminRoutes = require("./routes/admin");
 
+const dns = require("dns");
+
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
+console.log(dns.getServers());
 const app = express();
 
 app.use(cors({ origin: process.env.FRONTEND_ORIGIN || "http://localhost:5173" }));
@@ -38,6 +42,7 @@ mongoose
     app.listen(PORT, () => console.log("Backend running on http://localhost:" + PORT));
   })
   .catch((err) => {
-    console.error("MongoDB connection failed:", err.message);
+    console.error("MongoDB connection failed:");
+    console.error(err);
     process.exit(1);
   });

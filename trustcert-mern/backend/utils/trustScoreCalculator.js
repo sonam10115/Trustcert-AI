@@ -1,10 +1,12 @@
 // Simple, transparent weighted formula -- no black box.
-// Each factor is a 0-1 confidence value; weights sum to 1.
+// Each factor is a 0-1 confidence value; weights sum to 1 when all factors
+// are present.
 const WEIGHTS = {
-  ocrMatch: 0.4,
-  imageQuality: 0.2,
+  ocrMatch: 0.25,
+  imageQuality: 0.15,
   dbMatch: 0.25,
-  verificationHistory: 0.15,
+  verificationHistory: 0.10,
+  tamperScore: 0.25, // NEW -- AI forensic (ELA+CNN) tamper-detection signal
 };
 
 function calculateTrustScore(factors) {
@@ -13,13 +15,30 @@ function calculateTrustScore(factors) {
     imageQuality = 1,
     dbMatch = 1,
     verificationHistory = 1,
+    tamperScore = null, // null = tamper check unavailable (model not deployed
+    // yet, or PNG-only image), NOT "assume genuine"
   } = factors;
 
-  const score =
-    ocrMatch * WEIGHTS.ocrMatch +
-    imageQuality * WEIGHTS.imageQuality +
-    dbMatch * WEIGHTS.dbMatch +
-    verificationHistory * WEIGHTS.verificationHistory;
+  // tamperScore is the one factor that can legitimately be missing (the
+  // CNN model file might not be deployed on the OCR service yet). When
+  // it's missing, we don't default it to 1 -- that would let an absent
+  // check silently inflate the trust score. Instead we redistribute its
+  // weight across whichever factors ARE available this run, so the score
+  // stays a fair 0-100 no matter which signals fired.
+  const available = { ocrMatch, imageQuality, dbMatch, verificationHistory };
+  if (tamperScore !== null && tamperScore !== undefined) {
+    available.tamperScore = tamperScore;
+  }
+
+  const activeWeightSum = Object.keys(available).reduce(
+    (sum, key) => sum + WEIGHTS[key],
+    0
+  );
+
+  const score = Object.entries(available).reduce((sum, [key, value]) => {
+    const normalizedWeight = WEIGHTS[key] / activeWeightSum;
+    return sum + value * normalizedWeight;
+  }, 0);
 
   return Math.round(score * 100);
 }
@@ -34,6 +53,7 @@ function generateReasons(factors, context = {}) {
     imageQuality = 1,
     dbMatch = 1,
     verificationHistory = 1,
+    tamperScore = null,
   } = factors;
   const reasons = [];
 
@@ -55,6 +75,17 @@ function generateReasons(factors, context = {}) {
     reasons.push("Image quality is high, giving strong confidence in the extracted text.");
   }
 
+  // NEW -- explains the AI forensic signal in the same plain-language style
+  if (tamperScore === null || tamperScore === undefined) {
+    reasons.push("AI tamper-detection check was not available for this verification.");
+  } else if (tamperScore < 0.4) {
+    reasons.push("Image forensics (ELA analysis) found strong signs of digital tampering.");
+  } else if (tamperScore < 0.6) {
+    reasons.push("Image forensics found some inconsistencies -- manual review recommended.");
+  } else if (tamperScore >= 0.9) {
+    reasons.push("Image forensics found no signs of digital tampering.");
+  }
+
   if (verificationHistory < 1 && context.distinctRequesterCount >= 4) {
     reasons.push(
       `This certificate has been verified by ${context.distinctRequesterCount} different requesters recently -- unusual reuse pattern.`
@@ -69,3 +100,4 @@ function generateReasons(factors, context = {}) {
 }
 
 module.exports = { calculateTrustScore, generateReasons, WEIGHTS };
+

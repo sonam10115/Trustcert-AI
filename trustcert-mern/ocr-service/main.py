@@ -6,6 +6,7 @@ import pytesseract
 
 from extract import extract_text, structure_data
 from preprocess import estimate_image_quality
+from tamper_model import predict_tamper_probability, tamper_verdict, tamper_model_available
 
 app = FastAPI(title="TrustCert OCR Service")
 
@@ -34,6 +35,7 @@ async def health():
         "status": "ok",
         "service": "trustcert-ocr",
         "tesseract_available": _tesseract_available(),
+        "tamper_model_available": tamper_model_available(),
     }
 
 
@@ -63,5 +65,14 @@ async def extract_certificate_data(file: UploadFile = File(...)):
     # Simple proxy for OCR confidence: did we manage to find the key fields?
     found_fields = sum(1 for k in ("rollNumber", "studentName", "issueDate") if structured.get(k))
     structured["ocrConfidence"] = round(found_fields / 3, 2)
+
+    # Tamper/forgery signal (ELA + CNN). Returns None if tamper_detector.pth
+    # hasn't been deployed yet -- in that case tamperProbability is null and
+    # tamperVerdict is "unavailable", so the Node backend can tell the
+    # difference between "checked, looks genuine" and "not checked at all"
+    # and should not treat a null as a pass.
+    tamper_probability = predict_tamper_probability(pil_image)
+    structured["tamperProbability"] = tamper_probability
+    structured["tamperVerdict"] = tamper_verdict(tamper_probability)
 
     return structured

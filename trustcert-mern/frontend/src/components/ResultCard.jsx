@@ -15,12 +15,59 @@ export default function ResultCard({ result }) {
 
   const isGenuine = result.status === "genuine";
 
+  // NAYA -- tamper badge ke liye color/label mapping
+  const tamperBadgeStyle = {
+    likely_genuine: {
+      bg: "#e6f7ed",
+      border: "var(--green, #2e7d32)",
+      color: "#1b5e20",
+      label: "Likely genuine",
+    },
+    uncertain: {
+      bg: "#fff8e6",
+      border: "var(--amber)",
+      color: "#8a6100",
+      label: "Uncertain -- review recommended",
+    },
+    likely_tampered: {
+      bg: "#fdeaea",
+      border: "var(--coral)",
+      color: "#8a1f1f",
+      label: "Likely tampered",
+    },
+  }[result.tamperVerdict];
+
   return (
     <div
       className={`result-box ${isGenuine ? "result-genuine" : "result-tampered"}`}
     >
       <strong>{isGenuine ? "Genuine ✓" : "Tampered ⚠"}</strong>
       <p className="trust-score">{result.trustScore} / 100</p>
+
+      {/* NAYA -- tamper detection badge, sirf tab dikhega jab check available ho */}
+      {tamperBadgeStyle && (
+        <div
+          style={{
+            display: "inline-block",
+            marginTop: "0.4rem",
+            padding: "0.25rem 0.6rem",
+            borderRadius: "6px",
+            fontSize: "0.8rem",
+            fontWeight: 600,
+            background: tamperBadgeStyle.bg,
+            border: `1px solid ${tamperBadgeStyle.border}`,
+            color: tamperBadgeStyle.color,
+          }}
+        >
+          AI tamper check: {tamperBadgeStyle.label}
+          {typeof result.tamperProbability === "number" && (
+            <span style={{ fontWeight: 400 }}>
+              {" "}
+              ({Math.round(result.tamperProbability)}% risk)
+            </span>
+          )}
+        </div>
+      )}
 
       {result.certificate && (
         <div style={{ fontSize: "0.9rem", marginTop: "0.5rem" }}>
