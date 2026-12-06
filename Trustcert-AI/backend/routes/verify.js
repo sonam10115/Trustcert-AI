@@ -124,10 +124,19 @@ router.post("/qr", async (req, res) => {
   }
 });
 
+function getOcrBaseUrl() {
+  const raw = process.env.OCR_SERVICE_URL || "http://127.0.0.1:8000";
+  return raw.endsWith("/") ? raw : `${raw}/`;
+}
+
+function buildOcrUrl(pathname) {
+  return new URL(pathname.replace(/^\/+/, ""), getOcrBaseUrl()).toString();
+}
+
 router.get("/ocr-status", async (req, res) => {
-  const ocrServiceUrl = process.env.OCR_SERVICE_URL || "http://127.0.0.1:8000";
+  const ocrServiceUrl = getOcrBaseUrl();
   try {
-    const { data } = await axios.get(`${ocrServiceUrl}/health`, { timeout: 4000 });
+    const { data } = await axios.get(buildOcrUrl("health"), { timeout: 4000 });
     const tesseractOk = data.tesseract_available !== false;
     res.json({
       online: true,
@@ -149,10 +158,10 @@ router.get("/ocr-status", async (req, res) => {
 
 function describeOcrError(err, ocrServiceUrl) {
   if (err.code === "ECONNREFUSED") {
-    return `OCR service is not running at ${ocrServiceUrl}. Start it with "uvicorn main:app --port 8000" inside ocr-service/.`;
+    return `OCR service is not running at ${ocrServiceUrl}. Start it via "vercel dev" or "uvicorn main:app --port 8000" inside ocr-service/.`;
   }
   if (err.code === "ENOTFOUND" || err.code === "EAI_AGAIN") {
-    return `Can't resolve the OCR service host (${ocrServiceUrl}). Check OCR_SERVICE_URL in backend/.env.`;
+    return `Can't resolve the OCR service host (${ocrServiceUrl}). Check the Vercel service binding or OCR_SERVICE_URL in backend/.env.`;
   }
   if (err.code === "ECONNABORTED" || err.message?.includes("timeout")) {
     return "OCR service is taking too long to respond (timed out). It may be overloaded or still starting up.";
@@ -257,14 +266,14 @@ router.post("/upload", upload.single("certificateImage"), async (req, res) => {
     }
     const requestedBy = req.body.requestedBy || req.ip || "unknown";
 
-    const ocrServiceUrl = process.env.OCR_SERVICE_URL || "http://127.0.0.1:8000";
+    const ocrServiceUrl = getOcrBaseUrl();
     const FormData = require("form-data");
     const form = new FormData();
     form.append("file", req.file.buffer, { filename: req.file.originalname });
 
     let ocrResponse;
     try {
-      ocrResponse = await axios.post(`${ocrServiceUrl}/extract`, form, {
+      ocrResponse = await axios.post(buildOcrUrl("extract"), form, {
         headers: form.getHeaders(),
         timeout: 60000,
       });
@@ -299,7 +308,7 @@ router.post("/upload", upload.single("certificateImage"), async (req, res) => {
       try {
         const classifyForm = new FormData();
         classifyForm.append("file", req.file.buffer, { filename: req.file.originalname });
-        const cRes = await axios.post(`${ocrServiceUrl}/classify`, classifyForm, {
+        const cRes = await axios.post(buildOcrUrl("classify"), classifyForm, {
           headers: classifyForm.getHeaders(),
           timeout: 10000,
         });

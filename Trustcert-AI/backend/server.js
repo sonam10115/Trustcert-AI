@@ -16,24 +16,60 @@ if (!process.env.VERCEL) {
 }
 const app = express();
 
-const allowedOrigins = (process.env.FRONTEND_ORIGIN || "http://localhost:5173")
+const allowedOrigins = (
+  process.env.FRONTEND_ORIGIN || "http://localhost:5173,http://localhost:3000"
+)
   .split(",")
   .map((o) => o.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
 app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin) return callback(null, true);
-      const normalized = origin.replace(/\/+$/, "");
-      if (allowedOrigins.includes("*") || allowedOrigins.includes(normalized)) {
-        return callback(null, true);
+  cors((req, callback) => {
+    const origin = req.headers.origin;
+    if (!origin) return callback(null, { origin: true });
+
+    const normalized = origin.replace(/\/+$/, "");
+    const requestHost = req.headers["x-forwarded-host"] || req.headers.host;
+    let isSameHost = false;
+    if (requestHost) {
+      try {
+        isSameHost = new URL(origin).host === requestHost;
+      } catch {
+        isSameHost = false;
       }
-      return callback(new Error(`CORS blocked for origin: ${origin}`));
-    },
+    }
+
+    if (
+      isSameHost ||
+      allowedOrigins.includes("*") ||
+      allowedOrigins.includes(normalized)
+    ) {
+      return callback(null, { origin: true });
+    }
+    return callback(new Error(`CORS blocked for origin: ${origin}`));
   })
 );
+const crypto = require("crypto");
+
 app.use(express.json({ limit: "10mb" }));
+
+if (process.env.INTERNAL_API_KEY) {
+  const expectedKey = Buffer.from(process.env.INTERNAL_API_KEY);
+  app.use((req, res, next) => {
+    const provided = req.headers["x-internal-api-key"];
+    if (typeof provided !== "string") {
+      return res.status(403).json({ error: "Forbidden" });
+    }
+    const providedBuf = Buffer.from(provided);
+    if (
+      providedBuf.length !== expectedKey.length ||
+      !crypto.timingSafeEqual(providedBuf, expectedKey)
+    ) {
+      return res.status(403).json({ error: "Forbidden" });
+    }
+    next();
+  });
+}
 
 const MONGODB_URI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/trustcert";
 let dbConnectPromise = null;

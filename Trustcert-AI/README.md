@@ -10,7 +10,7 @@ Full MERN-stack project: React (Vite) frontend, Node.js/Express + MongoDB backen
 - **Field-Level Fuzzy Verification**: Compares extracted fields individually against database records instead of comparing raw noisy OCR strings with rigid SHA-256 hashes.
 - **3-Tier Decision Pipeline**: Classifies certificates as `genuine`, `needs_review` (uncertain/blurry), or `tampered` (pinpointing exact mismatched fields). If unreadable, returns helpful guidance and required fields instead of a 422 error.
 - **ResNet18 Tampering Classifier**: Heavy domain-gap augmentations (`albumentations`), calibrated 3-tier verdicts (`likely_genuine` < 35%, `uncertain` 35–70%, `likely_tampered` > 70%), and supporting forensic weight (≤ 0.15) so it never overrides verified database records.
-- **Vercel-Ready Deployment**: Includes SPA rewrite rules (`frontend/vercel.json`), serverless Express entrypoint (`backend/vercel.json` + `backend/server.js`), and multi-origin CORS support.
+- **Vercel Multi-Service Deployment**: Root `vercel.json` exposes only `frontend` publicly (`/(.*)`), while `backend` (Express) and `ocr-service` (FastAPI) stay strictly internal via Vercel service bindings (`BACKEND_URL` and `OCR_SERVICE_URL`). No API keys or backend URLs are exposed in client code.
 
 ---
 
@@ -24,14 +24,14 @@ Trustcert-AI/
 │   ├── middleware/       JWT auth
 │   ├── utils/            normalization, hash generator, trust score calculator, seedAdmin
 │   ├── server.js         Express app (supports both local server & Vercel serverless)
-│   ├── vercel.json       Vercel serverless routing configuration
 │   └── .env.example      Backend environment variable template
-├── frontend/             React (Vite)
+├── frontend/             React (Vite) + server-side `/api` proxy
+│   ├── api/              Serverless BFF proxy (`[...path].js`) calling internal `backend` via `BACKEND_URL`
 │   ├── src/
 │   │   ├── pages/        Home, Features, Login, Register, InstitutionDashboard, AdminDashboard, VerifyPage
 │   │   ├── components/   QRScanner, ResultCard, Logo, FeatureIcons
-│   │   └── api.js        Axios client configured via VITE_API_URL
-│   ├── vercel.json       SPA rewrite rules for client-side routing on Vercel
+│   │   └── api.js        Axios client calling same-origin "/api"
+│   ├── vercel.json       SPA rewrite rules (excluding /api/*) for client-side routing on Vercel
 │   └── .env.example      Frontend environment variable template
 ├── ocr-service/          Python FastAPI + Tesseract OCR + ResNet18 Forensic Model
 │   ├── main.py, extract.py, preprocess.py, tamper_model.py, tamper_utils.py, normalization.py
@@ -80,7 +80,7 @@ venv\Scripts\python test_extraction.py
 
 ```bash
 cd frontend
-cp .env.example .env      # sets VITE_API_URL=http://localhost:5000/api
+cp .env.example .env      # optional; defaults to "/api" via Vite proxy / Vercel rewrites
 npm install
 npm run dev               # starts on http://localhost:5173
 ```
@@ -94,23 +94,24 @@ python test_pipeline.py path/to/folder_of_photos
 
 ---
 
-## Hosting on Vercel
+## Hosting on Vercel (Multi-Service Project)
 
-### 1. Deploy the Frontend (React + Vite) on Vercel
-1. Import the GitHub repository in Vercel and set **Root Directory** to `Trustcert-AI/frontend`.
-2. **Framework Preset**: `Vite` (Build Command: `npm run build`, Output Directory: `dist`).
-3. Add the environment variable in Vercel Project Settings:
-   - `VITE_API_URL` = `https://<your-backend-domain>/api`
-4. `frontend/vercel.json` automatically handles React Router client-side rewrites so direct links and page refreshes on `/verify`, `/login`, `/dashboard`, `/admin`, etc. work without 404 errors.
+The repository root `vercel.json` configures all three services in a single Vercel project so **only `frontend` is public**, and neither `backend` nor `ocr-service` (nor any API keys/secrets) is exposed publicly:
 
-### 2. Deploy the Backend (Express + MongoDB) on Vercel
-1. Create a second Vercel project from the same repository and set **Root Directory** to `Trustcert-AI/backend`.
-2. `backend/vercel.json` routes all incoming requests to `server.js`, which exports the Express `app` and reuses cached MongoDB connections across serverless invocations.
-3. Configure these environment variables in Vercel:
-   - `MONGODB_URI` = your MongoDB Atlas connection string
-   - `JWT_SECRET` = a strong random secret
-   - `FRONTEND_ORIGIN` = your deployed frontend URL (comma-separated if multiple, e.g. `https://trustcert-ai.vercel.app,http://localhost:5173`)
-   - `OCR_SERVICE_URL` = URL of your hosted FastAPI OCR service
+- **`frontend`** (`Trustcert-AI/frontend`, Vite + serverless `/api` proxy) — **public** via `/(.*)` rewrite; forwards `/api/*` requests server-side through `frontend/api/[...path].js` to `backend` using the internal `BACKEND_URL` service binding.
+- **`backend`** (`Trustcert-AI/backend`, Express) — **internal only** (no public rewrite); binds to `ocr-service` via `OCR_SERVICE_URL`.
+- **`ocr-service`** (`Trustcert-AI/ocr-service`, FastAPI) — **internal only** (no public rewrite); called only by `backend` via `OCR_SERVICE_URL`.
 
-### 3. Host the OCR & Forensics Service
-Because `ocr-service/` relies on Tesseract OCR and PyTorch (`torch` + `torchvision` + `timm`), deploy it on a Python-friendly host such as **Render**, **Railway**, or a **Docker/VM** instance, and point `OCR_SERVICE_URL` in the backend to that service URL.
+### Local Multi-Service Testing
+From the repository root (the folder containing `vercel.json`):
+```bash
+vercel dev
+```
+This runs `frontend`, `backend`, and `ocr-service` together and injects `BACKEND_URL` and `OCR_SERVICE_URL` automatically.
+
+### Required Vercel Project Environment Variables
+Set these in your Vercel Project Settings (do **not** manually set `BACKEND_URL` or `OCR_SERVICE_URL`, as Vercel injects them from service bindings; and never prefix secrets with `VITE_`):
+- `MONGODB_URI` — your MongoDB Atlas connection string
+- `JWT_SECRET` — a strong random secret
+- `INTERNAL_API_KEY` *(recommended)* — server-side secret verified between `frontend/api/[...path].js` and `backend`
+- `FRONTEND_ORIGIN` *(optional)* — additional allowed CORS origins (same-origin requests on your Vercel domain are allowed automatically)
