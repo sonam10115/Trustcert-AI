@@ -1,0 +1,390 @@
+{
+  "best_mode": "RGB+ELA",
+  "in_distribution_comparison": {
+    "RGB": {
+      "accuracy": 0.6282,
+      "precision": 0.6136,
+      "recall": 0.6923,
+      "f1": 0.6506,
+      "roc_auc": 0.6384,
+      "fpr_genuine": 0.4359,
+      "calibrated_high_threshold": 0.7,
+      "calibrated_low_threshold": 0.35,
+      "calibrated_fpr_genuine": 0.0256,
+      "calibrated_tampered_recall": 0.0769,
+      "band_distribution": {
+        "likely_genuine_pct": 3.8,
+        "uncertain_pct": 91.0,
+        "likely_tampered_pct": 5.1
+      },
+      "confusion_matrix": [
+        [
+          22,
+          17
+        ],
+        [
+          12,
+          27
+        ]
+      ],
+      "confidence_intervals_95": {
+        "accuracy": [
+          0.5128,
+          0.7308
+        ],
+        "roc_auc": [
+          0.5128,
+          0.7572
+        ],
+        "fpr_genuine": [
+          0.2778,
+          0.6047
+        ]
+      },
+      "sample_count": 78
+    },
+    "ELA": {
+      "accuracy": 0.4231,
+      "precision": 0.4348,
+      "recall": 0.5128,
+      "f1": 0.4706,
+      "roc_auc": 0.4583,
+      "fpr_genuine": 0.6667,
+      "calibrated_high_threshold": 0.7,
+      "calibrated_low_threshold": 0.35,
+      "calibrated_fpr_genuine": 0.1026,
+      "calibrated_tampered_recall": 0.1282,
+      "band_distribution": {
+        "likely_genuine_pct": 6.4,
+        "uncertain_pct": 82.1,
+        "likely_tampered_pct": 11.5
+      },
+      "confusion_matrix": [
+        [
+          13,
+          26
+        ],
+        [
+          19,
+          20
+        ]
+      ],
+      "confidence_intervals_95": {
+        "accuracy": [
+          0.3077,
+          0.5256
+        ],
+        "roc_auc": [
+          0.3262,
+          0.6012
+        ],
+        "fpr_genuine": [
+          0.5152,
+          0.7949
+        ]
+      },
+      "sample_count": 78
+    },
+    "RGB+ELA": {
+      "accuracy": 0.6282,
+      "precision": 0.5781,
+      "recall": 0.9487,
+      "f1": 0.7184,
+      "roc_auc": 0.8323,
+      "fpr_genuine": 0.6923,
+      "calibrated_high_threshold": 0.7,
+      "calibrated_low_threshold": 0.35,
+      "calibrated_fpr_genuine": 0.4872,
+      "calibrated_tampered_recall": 0.8974,
+      "band_distribution": {
+        "likely_genuine_pct": 9.0,
+        "uncertain_pct": 21.8,
+        "likely_tampered_pct": 69.2
+      },
+      "confusion_matrix": [
+        [
+          12,
+          27
+        ],
+        [
+          2,
+          37
+        ]
+      ],
+      "confidence_intervals_95": {
+        "accuracy": [
+          0.5256,
+          0.7308
+        ],
+        "roc_auc": [
+          0.739,
+          0.9123
+        ],
+        "fpr_genuine": [
+          0.5384,
+          0.8287
+        ]
+      },
+      "sample_count": 78
+    }
+  },
+  "leave_one_family_out_cv": {
+    "folds": [
+      {
+        "accuracy": 0.8846,
+        "precision": 0.9348,
+        "recall": 0.8269,
+        "f1": 0.8776,
+        "roc_auc": 0.9649,
+        "fpr_genuine": 0.0577,
+        "calibrated_high_threshold": 0.69,
+        "calibrated_low_threshold": 0.41,
+        "calibrated_fpr_genuine": 0.0,
+        "calibrated_tampered_recall": 0.4808,
+        "band_distribution": {
+          "likely_genuine_pct": 47.1,
+          "uncertain_pct": 28.8,
+          "likely_tampered_pct": 24.0
+        },
+        "confusion_matrix": [
+          [
+            49,
+            3
+          ],
+          [
+            9,
+            43
+          ]
+        ],
+        "confidence_intervals_95": {
+          "accuracy": [
+            0.8269,
+            0.9423
+          ],
+          "roc_auc": [
+            0.9326,
+            0.9888
+          ],
+          "fpr_genuine": [
+            0.0,
+            0.1277
+          ]
+        },
+        "sample_count": 104,
+        "held_out_family": "classical_ornate"
+      },
+      {
+        "accuracy": 0.8365,
+        "precision": 0.9268,
+        "recall": 0.7308,
+        "f1": 0.8172,
+        "roc_auc": 0.8976,
+        "fpr_genuine": 0.0577,
+        "calibrated_high_threshold": 0.65,
+        "calibrated_low_threshold": 0.44,
+        "calibrated_fpr_genuine": 0.0385,
+        "calibrated_tampered_recall": 0.6346,
+        "band_distribution": {
+          "likely_genuine_pct": 55.8,
+          "uncertain_pct": 10.6,
+          "likely_tampered_pct": 33.7
+        },
+        "confusion_matrix": [
+          [
+            49,
+            3
+          ],
+          [
+            14,
+            38
+          ]
+        ],
+        "confidence_intervals_95": {
+          "accuracy": [
+            0.7596,
+            0.9038
+          ],
+          "roc_auc": [
+            0.8319,
+            0.9492
+          ],
+          "fpr_genuine": [
+            0.0,
+            0.1277
+          ]
+        },
+        "sample_count": 104,
+        "held_out_family": "corporate_award"
+      },
+      {
+        "accuracy": 0.8942,
+        "precision": 0.8868,
+        "recall": 0.9038,
+        "f1": 0.8952,
+        "roc_auc": 0.97,
+        "fpr_genuine": 0.1154,
+        "calibrated_high_threshold": 0.6,
+        "calibrated_low_threshold": 0.51,
+        "calibrated_fpr_genuine": 0.0385,
+        "calibrated_tampered_recall": 0.8462,
+        "band_distribution": {
+          "likely_genuine_pct": 49.0,
+          "uncertain_pct": 6.7,
+          "likely_tampered_pct": 44.2
+        },
+        "confusion_matrix": [
+          [
+            46,
+            6
+          ],
+          [
+            5,
+            47
+          ]
+        ],
+        "confidence_intervals_95": {
+          "accuracy": [
+            0.8365,
+            0.9519
+          ],
+          "roc_auc": [
+            0.9348,
+            0.9937
+          ],
+          "fpr_genuine": [
+            0.0377,
+            0.2116
+          ]
+        },
+        "sample_count": 104,
+        "held_out_family": "modern_minimalist"
+      },
+      {
+        "accuracy": 0.5,
+        "precision": 0.5,
+        "recall": 1.0,
+        "f1": 0.6667,
+        "roc_auc": 0.5618,
+        "fpr_genuine": 1.0,
+        "calibrated_high_threshold": 0.19,
+        "calibrated_low_threshold": 0.11,
+        "calibrated_fpr_genuine": 1.0,
+        "calibrated_tampered_recall": 1.0,
+        "band_distribution": {
+          "likely_genuine_pct": 0.0,
+          "uncertain_pct": 0.0,
+          "likely_tampered_pct": 100.0
+        },
+        "confusion_matrix": [
+          [
+            0,
+            52
+          ],
+          [
+            0,
+            52
+          ]
+        ],
+        "confidence_intervals_95": {
+          "accuracy": [
+            0.4135,
+            0.5962
+          ],
+          "roc_auc": [
+            0.4478,
+            0.6754
+          ],
+          "fpr_genuine": [
+            1.0,
+            1.0
+          ]
+        },
+        "sample_count": 104,
+        "held_out_family": "technical_marksheet"
+      },
+      {
+        "accuracy": 0.8365,
+        "precision": 0.9268,
+        "recall": 0.7308,
+        "f1": 0.8172,
+        "roc_auc": 0.8809,
+        "fpr_genuine": 0.0577,
+        "calibrated_high_threshold": 0.78,
+        "calibrated_low_threshold": 0.1,
+        "calibrated_fpr_genuine": 0.0,
+        "calibrated_tampered_recall": 0.5385,
+        "band_distribution": {
+          "likely_genuine_pct": 26.0,
+          "uncertain_pct": 47.1,
+          "likely_tampered_pct": 26.9
+        },
+        "confusion_matrix": [
+          [
+            49,
+            3
+          ],
+          [
+            14,
+            38
+          ]
+        ],
+        "confidence_intervals_95": {
+          "accuracy": [
+            0.769,
+            0.9038
+          ],
+          "roc_auc": [
+            0.8139,
+            0.9451
+          ],
+          "fpr_genuine": [
+            0.0,
+            0.127
+          ]
+        },
+        "sample_count": 104,
+        "held_out_family": "traditional_university"
+      }
+    ],
+    "headline_summary": {
+      "accuracy": {
+        "mean": 0.7904,
+        "std": 0.1471
+      },
+      "precision": {
+        "mean": 0.835,
+        "std": 0.1684
+      },
+      "recall": {
+        "mean": 0.8385,
+        "std": 0.1036
+      },
+      "f1": {
+        "mean": 0.8148,
+        "std": 0.0804
+      },
+      "roc_auc": {
+        "mean": 0.855,
+        "std": 0.1508
+      },
+      "fpr_genuine": {
+        "mean": 0.2577,
+        "std": 0.3718
+      },
+      "calibrated_fpr_genuine": {
+        "mean": 0.2154,
+        "std": 0.3927
+      },
+      "calibrated_tampered_recall": {
+        "mean": 0.7,
+        "std": 0.1948
+      }
+    }
+  },
+  "real_only_test_report": null,
+  "calibrated_bands_definition": {
+    "likely_genuine": "< calibrated_low_threshold (genuine mostly not flagged)",
+    "uncertain": "calibrated_low_threshold to calibrated_high_threshold",
+    "likely_tampered": ">= calibrated_high_threshold (validation genuine FPR <= 5%)"
+  }
+}
