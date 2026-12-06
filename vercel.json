@@ -28,8 +28,8 @@
     },
     "ocr-service": {
       "root": "Trustcert-AI/ocr-service",
-      "framework": "fastapi",
-      "entrypoint": "main:app"
+      "runtime": "container",
+      "entrypoint": "Dockerfile.vercel"
     }
   },
   "rewrites": [

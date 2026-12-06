@@ -100,7 +100,7 @@ The repository root `vercel.json` configures all three services in a single Verc
 
 - **`frontend`** (`Trustcert-AI/frontend`, Vite + serverless `/api` proxy) — **public** via `/(.*)` rewrite; forwards `/api/*` requests server-side through `frontend/api/[...path].js` to `backend` using the internal `BACKEND_URL` service binding.
 - **`backend`** (`Trustcert-AI/backend`, Express) — **internal only** (no public rewrite); binds to `ocr-service` via `OCR_SERVICE_URL`.
-- **`ocr-service`** (`Trustcert-AI/ocr-service`, FastAPI) — **internal only** (no public rewrite); called only by `backend` via `OCR_SERVICE_URL`.
+- **`ocr-service`** (`Trustcert-AI/ocr-service`, FastAPI via `Dockerfile.vercel` container runtime with `tesseract-ocr` and CPU-only PyTorch) — **internal only** (no public rewrite); called only by `backend` via `OCR_SERVICE_URL`.
 
 ### Local Multi-Service Testing
 From the repository root (the folder containing `vercel.json`):
