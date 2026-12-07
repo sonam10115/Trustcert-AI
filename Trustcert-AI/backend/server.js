@@ -42,7 +42,8 @@ app.use(
     if (
       isSameHost ||
       allowedOrigins.includes("*") ||
-      allowedOrigins.includes(normalized)
+      allowedOrigins.includes(normalized) ||
+      /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalized)
     ) {
       return callback(null, { origin: true });
     }

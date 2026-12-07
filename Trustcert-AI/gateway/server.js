@@ -38,6 +38,11 @@ app.all("*", async (req, res) => {
       forwardHeaders.set("x-internal-api-key", process.env.INTERNAL_API_KEY);
     }
 
+    const publicHost = req.headers["x-forwarded-host"] || req.headers.host;
+    if (publicHost && !forwardHeaders.has("x-forwarded-host")) {
+      forwardHeaders.set("x-forwarded-host", Array.isArray(publicHost) ? publicHost[0] : publicHost);
+    }
+
     const method = (req.method || "GET").toUpperCase();
     const hasBody = method !== "GET" && method !== "HEAD";
     let body;
