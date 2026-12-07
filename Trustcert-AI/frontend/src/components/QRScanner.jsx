@@ -131,7 +131,11 @@ export default function QRScanner({ onScan }) {
   useEffect(() => {
     // Release the upload instance's resources when the component goes away.
     return () => {
-      uploadQrRef.current?.clear().catch(() => {});
+      try {
+        Promise.resolve(uploadQrRef.current?.clear()).catch(() => {});
+      } catch {
+        // ignore cleanup errors if scanner wasn't initialized
+      }
     };
   }, []);
 
