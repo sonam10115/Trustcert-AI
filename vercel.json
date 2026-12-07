@@ -1,9 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "frontend": {
-      "root": "Trustcert-AI/frontend",
-      "framework": "vite",
+    "gateway": {
+      "root": "Trustcert-AI/gateway",
+      "framework": "express",
+      "entrypoint": "server.js",
       "bindings": [
         {
           "type": "service",
@@ -12,6 +13,10 @@
           "env": "BACKEND_URL"
         }
       ]
+    },
+    "frontend": {
+      "root": "Trustcert-AI/frontend",
+      "framework": "vite"
     },
     "backend": {
       "root": "Trustcert-AI/backend",
@@ -34,9 +39,22 @@
   },
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "gateway"
+      }
+    },
+    {
+      "source": "/assets/(.*)",
       "destination": {
         "service": "frontend"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "frontend",
+        "path": "/index.html"
       }
     }
   ]

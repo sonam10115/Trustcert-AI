@@ -1,8 +1,6 @@
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};
+const express = require("express");
+
+const app = express();
 
 function getBackendBaseUrl() {
   const raw = process.env.BACKEND_URL || "http://127.0.0.1:5000";
@@ -17,16 +15,20 @@ async function readRawBody(req) {
   return Buffer.concat(chunks);
 }
 
-export default async function handler(req, res) {
+app.all("*", async (req, res) => {
   try {
-    const requestPath = (req.url || "/api").replace(/^\/+/, "");
+    const requestPath = (req.originalUrl || "/api").replace(/^\/+/, "");
     const targetUrl = new URL(requestPath, getBackendBaseUrl());
 
     const forwardHeaders = new Headers();
     for (const [key, value] of Object.entries(req.headers)) {
       if (value === undefined) continue;
       const lower = key.toLowerCase();
-      if (["host", "connection", "content-length", "transfer-encoding"].includes(lower)) {
+      if (
+        ["host", "connection", "content-length", "transfer-encoding", "accept-encoding"].includes(
+          lower
+        )
+      ) {
         continue;
       }
       forwardHeaders.set(key, Array.isArray(value) ? value.join(", ") : value);
@@ -38,7 +40,11 @@ export default async function handler(req, res) {
 
     const method = (req.method || "GET").toUpperCase();
     const hasBody = method !== "GET" && method !== "HEAD";
-    const body = hasBody ? await readRawBody(req) : undefined;
+    let body;
+    if (hasBody) {
+      const rawBody = await readRawBody(req);
+      body = rawBody.length > 0 ? rawBody : undefined;
+    }
 
     const upstream = await fetch(targetUrl, {
       method,
@@ -58,7 +64,14 @@ export default async function handler(req, res) {
     const responseBuffer = Buffer.from(await upstream.arrayBuffer());
     return res.send(responseBuffer);
   } catch (err) {
-    console.error("Frontend API proxy error:", err);
+    console.error("Gateway proxy error:", err.message);
     return res.status(502).json({ error: "Unable to reach internal backend service" });
   }
+});
+
+const PORT = process.env.PORT || 4000;
+if (require.main === module) {
+  app.listen(PORT, () => console.log("Gateway running on http://localhost:" + PORT));
 }
+
+module.exports = app;

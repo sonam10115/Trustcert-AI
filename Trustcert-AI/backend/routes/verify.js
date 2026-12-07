@@ -136,7 +136,7 @@ function buildOcrUrl(pathname) {
 router.get("/ocr-status", async (req, res) => {
   const ocrServiceUrl = getOcrBaseUrl();
   try {
-    const { data } = await axios.get(buildOcrUrl("health"), { timeout: 4000 });
+    const { data } = await axios.get(buildOcrUrl("health"), { timeout: 25000 });
     const tesseractOk = data.tesseract_available !== false;
     res.json({
       online: true,
@@ -310,7 +310,7 @@ router.post("/upload", upload.single("certificateImage"), async (req, res) => {
         classifyForm.append("file", req.file.buffer, { filename: req.file.originalname });
         const cRes = await axios.post(buildOcrUrl("classify"), classifyForm, {
           headers: classifyForm.getHeaders(),
-          timeout: 10000,
+          timeout: 20000,
         });
         if (cRes.data?.tamperProbability !== null) {
           tamperProbability = cRes.data.tamperProbability;
